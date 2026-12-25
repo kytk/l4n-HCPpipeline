@@ -63,20 +63,15 @@ You will see the Lin4Neuro desktop environment with XFCE4.
 
 ### Setting up FreeSurfer License
 
-FreeSurfer 6.0.1 requires the license file to be located at `/usr/local/freesurfer/6.0.1/license.txt`.
+Just save `license.txt` directly in your shared directory (the one mounted at `/home/brain/share`). No copying is needed: `/usr/local/freesurfer/6.0.1/license.txt` in the image is a symbolic link to `/home/brain/share/license.txt`.
 
-**Method 1: Copy from host to container**
+- The file name must be exactly `license.txt`. On Windows, make sure it is not saved as `license.txt.txt` (file extensions are hidden by default)
+- The license stays in your shared directory. Remove it before giving that directory to someone else
+
+If you use an older image without this link, or do not want to keep the license in the shared directory, copy it into the container from the host. Repeat this whenever you recreate the container:
 
 ```bash
 docker cp license.txt l4n-hcp:/usr/local/freesurfer/6.0.1/
-```
-
-**Method 2: Copy from shared directory inside the container**
-
-After accessing the container desktop, open a terminal and run:
-
-```bash
-sudo cp /home/brain/share/license.txt /usr/local/freesurfer/6.0.1/
 ```
 
 ### Data path
@@ -201,18 +196,19 @@ The installers are not in the repository. Put these files in `build/packages/` f
 docker build --progress=plain -t kytk/l4n-hcppipelines:latest . 2>&1 | tee build.log
 ```
 
-**Using an Ubuntu mirror (optional):** apt downloads from `archive.ubuntu.com` by default. A nearby mirror can be given with `UBUNTU_MIRROR`:
+**Using an Ubuntu mirror (optional):** apt downloads from `archive.ubuntu.com` by default. A nearby mirror can be given with `UBUNTU_MIRROR`. `auto` tries several mirrors in Japan in order and uses the first one that answers:
 
 ```bash
 docker build --progress=plain \
-  --build-arg UBUNTU_MIRROR=https://ftp.riken.jp/Linux/ubuntu \
+  --build-arg UBUNTU_MIRROR=auto \
   -t kytk/l4n-hcppipelines:latest . 2>&1 | tee build.log
 ```
 
+- Mirrors of your own can be listed instead of `auto`, separated by spaces (`UBUNTU_MIRROR="https://a.example/ubuntu https://b.example/ubuntu"`); they are tried in order. If none answers, the build continues with `archive.ubuntu.com`
 - `https://` is recommended. On some networks (e.g. behind a caching proxy) HTTP downloads come back broken and apt stops with "Hash Sum mismatch"
 - The mirror is used only during the build; the image's `/etc/apt/sources.list` still points to `archive.ubuntu.com`
 - `security.ubuntu.com` is not replaced
-- Changing the value rebuilds all stages, so keep using the same mirror
+- Changing the value rebuilds all stages, so keep using the same value. Which mirror answered does not affect the cache
 
 ### Notes
 
@@ -289,20 +285,15 @@ XFCE4 デスクトップ環境の Lin4Neuro が表示されます。
 
 ### FreeSurfer ライセンスの設定
 
-FreeSurfer 6.0.1 は、ライセンスファイルが `/usr/local/freesurfer/6.0.1/license.txt` に配置されている必要があります。
+`license.txt` を共有ディレクトリ（`/home/brain/share` にマウントするディレクトリ）の直下に置くだけです。コピーは必要ありません。イメージ内の `/usr/local/freesurfer/6.0.1/license.txt` は、`/home/brain/share/license.txt` へのシンボリックリンクになっています。
 
-**方法1: ホストからコンテナにコピー**
+- ファイル名は `license.txt` にしてください。Windows では拡張子が表示されないため、`license.txt.txt` になっていないか確認してください
+- ライセンスは共有ディレクトリに残ります。共有ディレクトリを他の人に渡すときは、`license.txt` を除いてください
+
+このリンクがない以前のイメージを使う場合や、ライセンスを共有ディレクトリに置きたくない場合は、ホストからコンテナにコピーしてください。コンテナを作り直したときは、もう一度コピーが必要です。
 
 ```bash
 docker cp license.txt l4n-hcp:/usr/local/freesurfer/6.0.1/
-```
-
-**方法2: コンテナ内の共有ディレクトリからコピー**
-
-コンテナのデスクトップにアクセスした後、ターミナルを開いて以下を実行：
-
-```bash
-sudo cp /home/brain/share/license.txt /usr/local/freesurfer/6.0.1/
 ```
 
 ### データのパス
@@ -428,18 +419,19 @@ docker rm -f l4n-hcp
 docker build --progress=plain -t kytk/l4n-hcppipelines:latest . 2>&1 | tee build.log
 ```
 
-**Ubuntu のミラーを使う（任意）：** apt は既定では `archive.ubuntu.com` から取得します。`UBUNTU_MIRROR` で近くのミラーを指定できます：
+**Ubuntu のミラーを使う（任意）：** apt は既定では `archive.ubuntu.com` から取得します。`UBUNTU_MIRROR` で近くのミラーを指定できます。`auto` にすると、国内のいくつかのミラーを順に試し、最初に応答したものを使います：
 
 ```bash
 docker build --progress=plain \
-  --build-arg UBUNTU_MIRROR=https://ftp.riken.jp/Linux/ubuntu \
+  --build-arg UBUNTU_MIRROR=auto \
   -t kytk/l4n-hcppipelines:latest . 2>&1 | tee build.log
 ```
 
+- `auto` の代わりに、自分で選んだミラーを空白で区切って並べることもできます（`UBUNTU_MIRROR="https://a.example/ubuntu https://b.example/ubuntu"`）。先頭から順に試します。どれも応答しなければ `archive.ubuntu.com` のままビルドを続けます
 - `https://` を推奨します。ネットワークによっては（キャッシュするプロキシの内側など）HTTP で取得したファイルが壊れていて、apt が「Hash Sum mismatch」で止まります
 - ミラーを使うのはビルドの間だけです。イメージの `/etc/apt/sources.list` は `archive.ubuntu.com` のままです
 - `security.ubuntu.com` は置き換えません
-- 値を変えるとすべてのステージがビルドし直しになるので、同じミラーを使い続けてください
+- 値を変えるとすべてのステージがビルドし直しになるので、同じ値を使い続けてください。どのミラーに当たったかはキャッシュに影響しません
 
 ### 注意事項
 

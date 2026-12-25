@@ -8,11 +8,17 @@
 #
 # Build:
 #   docker build --progress=plain -t kytk/l4n-hcppipelines:latest . 2>&1 | tee build.log
-# With an Ubuntu mirror for apt (optional; https:// recommended):
+# With an Ubuntu mirror for apt (optional; "auto" tries mirrors in Japan in
+# order and uses the first that answers; see build/apt/apt-mirror.sh):
 #   docker build --progress=plain \
-#     --build-arg UBUNTU_MIRROR=https://ftp.riken.jp/Linux/ubuntu \
+#     --build-arg UBUNTU_MIRROR=auto \
 #     -t kytk/l4n-hcppipelines:latest . 2>&1 | tee build.log
 
+# Ver.261222
+#   - Firefox: no first-run dialogs (Welcome / Terms of Use / data reporting,
+#     default browser check, onboarding). build/firefox/policies.json
+# Ver.261221
+#   - curl in the final image (only the builder stages had it)
 # Ver.261123
 #   - add HEALTHCHECK
 # Ver.261018
@@ -102,10 +108,14 @@ FROM ubuntu:22.04 AS base-builder
 ENV DEBIAN_FRONTEND=noninteractive \
     TZ=Asia/Tokyo
 
-# Optional Ubuntu mirror for apt (build/apt/apt-mirror.sh), e.g.
-#   docker build --build-arg UBUNTU_MIRROR=https://ftp.riken.jp/Linux/ubuntu ...
-# Empty (the default) keeps archive.ubuntu.com. https:// keeps HTTP caches on
-# the way out of the build. Changing the value rebuilds every stage from here.
+# Optional Ubuntu mirror for apt (build/apt/apt-mirror.sh): "auto", or one or
+# more mirror URLs separated by spaces, tried in order, e.g.
+#   docker build --build-arg UBUNTU_MIRROR=auto ...
+#   docker build --build-arg UBUNTU_MIRROR="https://ftp.riken.jp/Linux/ubuntu https://ftp.jaist.ac.jp/pub/Linux/ubuntu" ...
+# Empty (the default) keeps archive.ubuntu.com, and so does a build where no
+# mirror answers. https:// keeps HTTP caches on the way out of the build.
+# Changing the value rebuilds every stage from here; which mirror answered
+# does not.
 ARG UBUNTU_MIRROR=
 
 # Install build-time dependencies and essential tools. The builder stages are
@@ -157,6 +167,9 @@ RUN --mount=type=bind,source=build/packages/freesurfer-Linux-centos6_x86_64-stab
     mkdir -p /usr/local/freesurfer/ && \
     tar -xf /tmp/packages/freesurfer-Linux-centos6_x86_64-stable-pub-v6.0.1.tar.gz -C /usr/local/freesurfer && \
     mv /usr/local/freesurfer/freesurfer /usr/local/freesurfer/6.0.1 && \
+    # The license cannot be shipped. Point license.txt at the shared folder, so
+    # that users only have to put their own file there (dangling until then).
+    ln -s /home/brain/share/license.txt /usr/local/freesurfer/6.0.1/license.txt && \
     # Prepare FreeSurfer subjects directory for the user
     mkdir -p /home/brain/freesurfer/6.0.1 && \
     ln -s /usr/local/freesurfer/6.0.1/subjects /home/brain/freesurfer/6.0.1/
@@ -366,7 +379,7 @@ RUN --mount=type=bind,source=build/packages/libpng12-0_1.2.54-1ubuntu1.1+1~ppa0~
       # Python (system 3.10, used by apt tools only; see Part 1b)
       python3-gpg \
       # Core Utilities
-      wget tzdata iputils-ping less nano rsync locate git apt-utils apt-file \
+      curl wget tzdata iputils-ping less nano rsync locate git apt-utils apt-file \
       apturl at-spi2-core bc dc ca-certificates default-jre evince gedit \
       gnome-system-monitor gnome-system-tools baobab imagemagick \
       vim rename ntp tree unzip zip p7zip-full pigz csh tcsh gnupg meld \
@@ -505,6 +518,10 @@ COPY build/desktop/icons/ /usr/share/pixmaps/
 COPY --chown=brain:brain build/desktop/xfce4-desktop.xml /home/brain/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-desktop.xml
 COPY --chown=brain:brain build/desktop/xfce4-panel.xml /home/brain/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml
 COPY --chown=brain:brain build/desktop/terminalrc /home/brain/.config/xfce4/terminal/terminalrc
+# Firefox enterprise policy: no first-run dialogs (Welcome / Terms of Use /
+# data reporting, default browser check, onboarding, recommendations).
+# Applies to every user and every new profile. Check with about:policies.
+COPY build/firefox/policies.json /etc/firefox/policies/policies.json
 COPY build/init/supervisord.conf /etc/supervisor/conf.d/supervisord.conf
 COPY --chmod=755 build/init/entrypoint.sh /usr/local/bin/entrypoint.sh
 COPY --chmod=755 build/init/startup.sh /usr/local/bin/startup.sh
